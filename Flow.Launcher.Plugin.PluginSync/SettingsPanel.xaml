@@ -1,0 +1,21 @@
+<UserControl x:Class="Flow.Launcher.Plugin.PluginSync.SettingsPanel"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <StackPanel Margin="70,14,18,14">
+        <TextBlock Text="GitHub token (classic, &quot;gist&quot; scope)" />
+        <PasswordBox x:Name="TokenBox" MaxWidth="420" Margin="0,8" HorizontalAlignment="Stretch"
+                     PasswordChanged="OnTokenChanged" />
+        <Button Content="Create a token on GitHub" Click="OnCreateToken" />
+        <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Opacity="0.7"
+                   Text="The token is encrypted for your Windows account. The gist is found or created automatically." />
+
+        <TextBlock Margin="0,20,0,0" Text="Passphrase to sync plugin settings (12 characters or more)" />
+        <PasswordBox x:Name="PassphraseBox" MaxWidth="420" Margin="0,8" HorizontalAlignment="Stretch"
+                     PasswordChanged="OnPassphraseChanged" />
+        <TextBlock TextWrapping="Wrap" Opacity="0.7"
+                   Text="Settings are encrypted before they leave this computer. Use the same passphrase everywhere, and keep it: it cannot be recovered. Leave it empty to sync only the plugin list." />
+
+        <TextBlock Margin="0,20,0,8" Text="Sync the settings of" />
+        <StackPanel x:Name="PluginList" />
+    </StackPanel>
+</UserControl>

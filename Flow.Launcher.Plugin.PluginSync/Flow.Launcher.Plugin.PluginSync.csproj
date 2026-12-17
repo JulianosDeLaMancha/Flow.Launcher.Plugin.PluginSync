@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net9.0-windows10.0.19041.0</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GenerateDependencyFile>true</GenerateDependencyFile>
+    <DebugType>none</DebugType>
+    <!-- .NET 9 is end of life, but it is the runtime Flow Launcher ships. -->
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Flow Launcher provides this assembly at runtime. -->
+    <PackageReference Include="Flow.Launcher.Plugin" Version="5.3.2" ExcludeAssets="runtime" />
+    <InternalsVisibleTo Include="Flow.Launcher.Plugin.PluginSync.Tests" />
+    <InternalsVisibleTo Include="DynamicProxyGenAssembly2" />
+  </ItemGroup>
+  <ItemGroup>
+    <Content Include="plugin.json;Images\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

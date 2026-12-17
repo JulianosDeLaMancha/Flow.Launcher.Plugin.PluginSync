@@ -1,0 +1,13 @@
+{
+  "ID": "939A0942C4A349819EDE6F21817F87D0",
+  "ActionKeyword": "sync",
+  "Name": "Plugin Sync",
+  "Description": "Sync your installed plugins, their action keywords and their encrypted settings between computers through a GitHub Gist",
+  "Author": "JulianosDeLaMancha",
+  "Version": "1.0.0",
+  "Language": "csharp",
+  "Website": "https://github.com/JulianosDeLaMancha/Flow.Launcher.Plugin.PluginSync",
+  "IcoPath": "Images\\icon.png",
+  "ExecuteFileName": "Flow.Launcher.Plugin.PluginSync.dll",
+  "MinimumAppVersion": "2.1.4"
+}

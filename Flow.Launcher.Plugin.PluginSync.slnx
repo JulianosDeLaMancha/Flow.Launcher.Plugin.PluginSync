@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="Flow.Launcher.Plugin.PluginSync.Tests/Flow.Launcher.Plugin.PluginSync.Tests.csproj" />
+  <Project Path="Flow.Launcher.Plugin.PluginSync/Flow.Launcher.Plugin.PluginSync.csproj" />
+</Solution>

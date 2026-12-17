@@ -1,0 +1,27 @@
+name: Publish Release
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [Flow.Launcher.Plugin.PluginSync/plugin.json]
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Test and build zip
+        run: ./build.ps1
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = (Get-Content Flow.Launcher.Plugin.PluginSync/plugin.json | ConvertFrom-Json).Version
+          gh release create "v$version" dist/Flow.Launcher.Plugin.PluginSync.zip --target $env:GITHUB_SHA --generate-notes
