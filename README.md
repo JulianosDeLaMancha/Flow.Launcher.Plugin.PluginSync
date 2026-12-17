@@ -6,10 +6,11 @@ Syncs your installed plugins, their action keywords and their encrypted settings
 
 ## Usage
 
-1. Run `sync token` to create a GitHub token, then paste it in settings, under Plugins > Plugin Sync.
+1. On the reference computer, run `sync token` to create a GitHub token, then paste it in settings, under Plugins > Plugin Sync.
 2. To sync plugin settings too, enter a passphrase of at least 12 characters, the same on every computer, and untick the plugins to leave out.
-3. On the reference computer, run `sync push`.
-4. On the other computers, install this plugin, enter the token and passphrase, and run `sync pull`.
+3. Run `sync push`. It creates the gist and fills in its URL in settings.
+4. On the other computers, install this plugin, enter the gist URL and passphrase, and run `sync pull`.
+   A token is only required on the computers that push.
 
 | Command       | Effect                                                                          |
 | ------------- | ------------------------------------------------------------------------------- |

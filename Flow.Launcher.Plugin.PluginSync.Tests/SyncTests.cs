@@ -6,6 +6,7 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Windows;
+using System.Windows.Threading;
 using NSubstitute;
 using Xunit;
 
@@ -186,6 +187,7 @@ public sealed class SyncTests : IDisposable
 
         Assert.Equal(["POST", "PATCH"], _gitHub.Writes);
         Assert.False(_gitHub.LastCreatedPublic);
+        Assert.Equal("https://gist.github.com/a1", _settings.GistUrl);
         var plugin = Assert.Single(Snapshot.FromJson(_gitHub.Content!).Plugins);
         Assert.Equal("a", plugin.Id);
         Assert.Equal(["ka"], plugin.ActionKeywords);
@@ -213,7 +215,7 @@ public sealed class SyncTests : IDisposable
         await _api.DidNotReceiveWithAnyArgs().UninstallPluginAsync(default!);
         _api.Received(1).RestartApp();
         Assert.Equal(["custom"], _settings.PendingKeywords["STORE"]);
-        Assert.Equal("g1", _settings.GistId);
+        Assert.Equal("https://gist.github.com/a1", _settings.GistUrl);
     }
 
     [Fact]
@@ -276,6 +278,65 @@ public sealed class SyncTests : IDisposable
     }
 
     [Fact]
+    public async Task Pull_needs_only_the_gist_url()
+    {
+        RemoveToken();
+        _settings.GistUrl = "https://gist.github.com/me/a1";
+        SetRemote(Remote("store"), Remote("gh", "https://github.com/me/repo"));
+        await _synchronizer.PullAsync(mirror: false);
+        _api.ReceivedWithAnyArgs(2).InstallPlugin(default!, default!);
+    }
+
+    [Fact]
+    public async Task Push_without_token_is_refused()
+    {
+        RemoveToken();
+        _settings.GistUrl = "https://gist.github.com/a1";
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(_synchronizer.PushAsync);
+        Assert.Contains("token", error.Message);
+        Assert.Empty(_gitHub.Writes);
+    }
+
+    [Fact]
+    public async Task Pull_without_token_nor_url_finds_no_gist()
+    {
+        RemoveToken();
+        SetRemote(Remote("store"));
+        await _synchronizer.PullAsync(mirror: false);
+        _api.Received(1).ShowMsgError(Arg.Any<string>(), Arg.Is<string>(m => m.Contains("No gist found")));
+    }
+
+    [Fact]
+    public async Task Invalid_gist_url_is_refused()
+    {
+        _settings.GistUrl = "https://example.com/a1";
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => _synchronizer.PullAsync(mirror: false));
+        Assert.Contains("URL", error.Message);
+    }
+
+    [Theory]
+    [InlineData("https://gist.github.com/a1", "a1")]
+    [InlineData(" https://gist.github.com/me/a1/ ", "a1")]
+    [InlineData("https://gist.github.com/abc/a1#file-x-json", "a1")]
+    [InlineData("https://gist.github.com/a1/revisions", "a1")]
+    [InlineData("https://gist.github.com/me", "")]
+    [InlineData("", "")]
+    public void Gist_id_is_read_from_the_url(string url, string id) => Assert.Equal(id, new Settings { GistUrl = url }.GistId);
+
+    [Theory]
+    [InlineData("", "", false, false)]
+    [InlineData("", "https://gist.github.com/a1", false, true)]
+    [InlineData("secret", "", true, true)]
+    public void Push_is_offered_only_with_a_token(string token, string gistUrl, bool push, bool pull)
+    {
+        _settings.Token = token;
+        _settings.GistUrl = gistUrl;
+        var titles = QueryAll().Select(r => r.Title).ToList();
+        Assert.Equal(push, titles.Contains("Push"));
+        Assert.Equal(pull, titles.Contains("Pull"));
+    }
+
+    [Fact]
     public async Task Rejected_token_gives_a_clear_error()
     {
         _gitHub.Unauthorized = true;
@@ -289,21 +350,45 @@ public sealed class SyncTests : IDisposable
     public void Token_command_opens_the_creation_page(string token)
     {
         _settings.Token = token;
+        QueryAll().Single(r => r.Title == "Token").Action(new ActionContext());
+        _api.Received(1).OpenUrl(Main.NewTokenUrl);
+    }
+
+    private List<Result> QueryAll()
+    {
         _api.LoadSettingJsonStorage<Settings>().Returns(_settings);
         var main = new Main();
         main.Init(new PluginInitContext(Find(OwnId), _api));
 
         var query = new Query();
         SetInternal(query, nameof(query.Search), "");
-        main.Query(query).Single(r => r.Title == "Token").Action(new ActionContext());
-        _api.Received(1).OpenUrl(Main.NewTokenUrl);
+        return main.Query(query);
+    }
+
+    private void RemoveToken()
+    {
+        _settings.Token = "";
+        _gitHub.Token = null;
     }
 
     [Fact]
-    public void Settings_panel_loads()
+    public void Settings_panel_shows_and_saves_the_gist_url()
     {
         Exception? error = null;
-        var thread = new Thread(() => error = Record.Exception(() => new SettingsPanel(_api, _settings, _synchronizer.GetLocalPlugins())));
+        var thread = new Thread(() => error = Record.Exception(() =>
+        {
+            var panel = new SettingsPanel(_api, _settings, _synchronizer.GetLocalPlugins());
+            // Bindings attach once the dispatcher has run.
+            panel.Dispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+
+            _settings.GistId = "a1";
+            Assert.Equal("https://gist.github.com/a1", panel.GistUrlBox.Text);
+
+            _api.ClearReceivedCalls();
+            panel.GistUrlBox.Text = "https://gist.github.com/b2";
+            Assert.Equal("b2", _settings.GistId);
+            _api.Received(1).SaveSettingJsonStorage<Settings>();
+        }));
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         thread.Join();
@@ -338,6 +423,8 @@ public sealed class SyncTests : IDisposable
 
     private class FakeGitHub : HttpMessageHandler
     {
+        public const string GistId = "a1";
+        public string? Token = "secret";
         public string? Content;
         public string? Settings;
         public bool Unauthorized;
@@ -347,7 +434,7 @@ public sealed class SyncTests : IDisposable
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
         {
             if (Unauthorized) return new(HttpStatusCode.Unauthorized);
-            Assert.Equal("secret", request.Headers.Authorization!.Parameter);
+            Assert.Equal(Token, request.Headers.Authorization?.Parameter);
 
             var path = request.RequestUri!.AbsolutePath;
             if (path == "/repos/me/repo/releases/latest")
@@ -361,6 +448,7 @@ public sealed class SyncTests : IDisposable
                 if (body["files"]![GitHubClient.SettingsFileName] is { } file) Settings = (string)file["content"]!;
                 return Json(GistJson(true));
             }
+            if (path == "/gists") Assert.NotNull(Token);
             if (path == "/gists") return Json(Content is null ? "[]" : $"[{GistJson(false)}]");
             return Content is null ? new(HttpStatusCode.NotFound) : Json(GistJson(true));
         }
@@ -372,7 +460,7 @@ public sealed class SyncTests : IDisposable
                 [GitHubClient.FileName] = withContent ? new { content = Content } : new { size = 1 },
             };
             if (Settings is not null) files[GitHubClient.SettingsFileName] = new { content = Settings };
-            return JsonSerializer.Serialize(new { id = "g1", files });
+            return JsonSerializer.Serialize(new { id = GistId, files });
         }
 
         private static HttpResponseMessage Json(string json) => new(HttpStatusCode.OK) { Content = new StringContent(json) };
