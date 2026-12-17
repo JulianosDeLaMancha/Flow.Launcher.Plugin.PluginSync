@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 
 namespace Flow.Launcher.Plugin.PluginSync;
 
@@ -13,6 +14,7 @@ public partial class SettingsPanel : UserControl
         _api = api;
         _settings = settings;
         InitializeComponent();
+        GistUrlBox.DataContext = settings;
         TokenBox.Password = settings.Token;
         PassphraseBox.Password = settings.Passphrase;
         foreach (var plugin in plugins) PluginList.Children.Add(CreateCheckBox(plugin));
@@ -29,6 +31,8 @@ public partial class SettingsPanel : UserControl
         };
         return checkBox;
     }
+
+    private void OnGistUrlChanged(object? sender, DataTransferEventArgs e) => _api.SaveSettingJsonStorage<Settings>();
 
     private void OnTokenChanged(object sender, RoutedEventArgs e)
     {

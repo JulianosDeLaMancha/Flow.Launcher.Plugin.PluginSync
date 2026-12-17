@@ -13,6 +13,8 @@ internal class PluginSynchronizer(
 
     public async Task PushAsync()
     {
+        if (settings.Token == "")
+            throw new InvalidOperationException("Pushing requires a GitHub token. Enter it in the settings.");
         if (settings.Passphrase != "" && settings.Passphrase.Length < MinPassphraseLength)
             throw new InvalidOperationException($"The passphrase must have at least {MinPassphraseLength} characters.");
 
@@ -72,7 +74,7 @@ internal class PluginSynchronizer(
         var gist = await gitHub.ReadGistAsync();
         if (gist is null)
         {
-            api.ShowMsgError(Title, "No gist found. Push from your reference computer first.");
+            api.ShowMsgError(Title, "No gist found. Check the gist URL in the settings, or push from your reference computer first.");
             return;
         }
 

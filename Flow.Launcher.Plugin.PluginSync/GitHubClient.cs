@@ -37,7 +37,7 @@ internal class GitHubClient(HttpClient http, Settings settings)
             ? await SendAsync(HttpMethod.Post, "gists", body)
             : await SendAsync(HttpMethod.Patch, $"gists/{existing.Id}", body);
         EnsureSuccess(response);
-        settings.GistId = (await response.Content.ReadFromJsonAsync<Gist>())!.Id;
+        if (existing is null) settings.GistId = (await response.Content.ReadFromJsonAsync<Gist>())!.Id;
     }
 
     /// <summary>Returns the only zip of the latest release, or null when there is no obvious one to install.</summary>
@@ -65,7 +65,11 @@ internal class GitHubClient(HttpClient http, Settings settings)
 
     private async Task<Gist?> FindGistAsync()
     {
+        if (settings.GistUrl.Trim() != "" && settings.GistId == "")
+            throw new InvalidOperationException("The gist URL in the settings is not valid. Expected: https://gist.github.com/...");
         if (settings.GistId != "" && await GetGistAsync(settings.GistId) is { } known) return known;
+        // Without a token, the list endpoint returns everyone's public gists.
+        if (settings.Token == "") return null;
 
         for (var page = 1; ; page++)
         {
@@ -94,7 +98,8 @@ internal class GitHubClient(HttpClient http, Settings settings)
     private async Task<HttpResponseMessage> SendAsync(HttpMethod method, string path, object? body = null)
     {
         using var request = new HttpRequestMessage(method, $"https://api.github.com/{path}");
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", settings.Token);
+        if (settings.Token is not "" and var token)
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
         request.Headers.UserAgent.ParseAdd("Flow.Launcher.Plugin.PluginSync");
         request.Headers.Accept.ParseAdd("application/vnd.github+json");
         if (body is not null) request.Content = JsonContent.Create(body);
@@ -107,7 +112,7 @@ internal class GitHubClient(HttpClient http, Settings settings)
             throw new HttpRequestException("GitHub rejected the token: it is invalid or expired.");
         if (response.StatusCode is HttpStatusCode.Forbidden or HttpStatusCode.NotFound)
             throw new HttpRequestException(
-                "GitHub denied access: check that the token has the \"gist\" scope and the rate limit is not exceeded.");
+                "GitHub denied access: the rate limit is exceeded, or the token lacks the \"gist\" scope or does not own this gist.");
         response.EnsureSuccessStatusCode();
     }
 

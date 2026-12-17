@@ -2,12 +2,19 @@
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StackPanel Margin="70,14,18,14">
-        <TextBlock Text="GitHub token (classic, &quot;gist&quot; scope)" />
+        <TextBlock Text="Gist URL" />
+        <TextBox x:Name="GistUrlBox" MaxWidth="420" Margin="0,8" HorizontalAlignment="Stretch"
+                 Text="{Binding GistUrl, UpdateSourceTrigger=PropertyChanged, NotifyOnSourceUpdated=True}"
+                 SourceUpdated="OnGistUrlChanged" />
+        <TextBlock TextWrapping="Wrap" Opacity="0.7"
+                   Text="Enough to pull. Filled in automatically when a push creates the gist." />
+
+        <TextBlock Margin="0,20,0,0" Text="GitHub token, only required to push (classic, &quot;gist&quot; scope)" />
         <PasswordBox x:Name="TokenBox" MaxWidth="420" Margin="0,8" HorizontalAlignment="Stretch"
                      PasswordChanged="OnTokenChanged" />
         <Button Content="Create a token on GitHub" Click="OnCreateToken" />
         <TextBlock Margin="0,8,0,0" TextWrapping="Wrap" Opacity="0.7"
-                   Text="The token is encrypted for your Windows account. The gist is found or created automatically." />
+                   Text="The token is encrypted for your Windows account. Without a gist URL, the gist is found or created automatically." />
 
         <TextBlock Margin="0,20,0,0" Text="Passphrase to sync plugin settings (12 characters or more)" />
         <PasswordBox x:Name="PassphraseBox" MaxWidth="420" Margin="0,8" HorizontalAlignment="Stretch"

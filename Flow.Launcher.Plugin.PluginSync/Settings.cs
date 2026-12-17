@@ -1,16 +1,39 @@
+using System.ComponentModel;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Serialization;
+using System.Text.RegularExpressions;
 
 namespace Flow.Launcher.Plugin.PluginSync;
 
-public class Settings
+public partial class Settings : INotifyPropertyChanged
 {
+    private string _gistUrl = "";
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+
     public string EncryptedToken { get; set; } = "";
 
     public string EncryptedPassphrase { get; set; } = "";
 
-    public string GistId { get; set; } = "";
+    /// <summary>As typed by the user, or set when the gist is found or created.</summary>
+    public string GistUrl
+    {
+        get => _gistUrl;
+        set
+        {
+            _gistUrl = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(GistUrl)));
+        }
+    }
+
+    /// <summary>Empty when GistUrl is empty or is not a gist URL.</summary>
+    [JsonIgnore]
+    public string GistId
+    {
+        get => GistUrlRegex().Match(GistUrl.Trim()).Groups["id"].Value;
+        set => GistUrl = $"https://gist.github.com/{value}";
+    }
 
     /// <summary>IDs of the plugins whose settings are neither pushed nor pulled on this computer.</summary>
     public HashSet<string> ExcludedSettings { get; set; } = [];
@@ -32,6 +55,9 @@ public class Settings
         get => Unprotect(EncryptedPassphrase);
         set => EncryptedPassphrase = Protect(value);
     }
+
+    [GeneratedRegex(@"^https://gist\.github\.com/([^/]+/)?(?<id>[0-9a-f]+)([/?#]|$)", RegexOptions.IgnoreCase)]
+    private static partial Regex GistUrlRegex();
 
     private static string Protect(string value) => value == ""
         ? ""
